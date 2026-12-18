@@ -8,7 +8,8 @@ use stwo::prover::backend::simd::SimdBackend;
 
 use crate::finalize::ComponentSizes;
 use crate::preprocessed::{
-    PreprocessedCircuit, fixed_column_layout, fixed_column_values, layout_from_component_sizes,
+    PreprocessedCircuit, XOR_12_A_LOW_BITS, XOR_12_B_LOW_BITS, fixed_column_layout,
+    fixed_column_values, layout_from_component_sizes, xor_12_table_columns,
 };
 
 /// A small circuit with power-of-two row counts in every component: 2 eq, 8 qm31_ops (binary
@@ -58,7 +59,7 @@ fn test_preprocess_circuit() {
         .preprocessed_trace
         .get_trace::<SimdBackend>();
 
-    assert_eq!(preprocessed_trace.len(), 45);
+    assert_eq!(preprocessed_trace.len(), 46);
     let lengths = preprocessed_trace.iter().map(|column| column.values.len()).collect_vec();
     expect![[r#"
         [
@@ -104,9 +105,10 @@ fn test_preprocess_circuit() {
             262144,
             262144,
             262144,
-            1048576,
-            1048576,
-            1048576,
+            524288,
+            524288,
+            524288,
+            524288,
         ]
     "#]]
     .assert_debug_eq(&lengths);
@@ -140,4 +142,27 @@ fn test_fixed_column_values_match_layout() {
     for ((id, log_size), column) in zip_eq(layout, values) {
         assert_eq!(column.len(), 1 << log_size, "length of column {id}");
     }
+}
+
+/// `verify_bitwise_xor_12` expands each row of the `bitwise_xor_12_*` table into the lookups
+/// `(a_low + (k << 9), b_low + (j << 10), c_low + (((k >> 1) ^ j) << 10))`, `k < 8`, `j < 4`,
+/// with `c_low` the `_2` column for even `k` and `_3` for odd `k`. These must be exactly the
+/// `2^24` triples `(a, b, a ^ b)` of 12-bit `a`, `b`.
+#[test]
+fn test_xor_12_table_yields_every_pair_once() {
+    let [a_low, b_low, c_even, c_odd] = xor_12_table_columns();
+    let mut seen = vec![false; 1 << 24];
+    for row in 0..a_low.len() {
+        for k in 0..8 {
+            for j in 0..4 {
+                let a = a_low[row] + (k << XOR_12_A_LOW_BITS);
+                let b = b_low[row] + (j << XOR_12_B_LOW_BITS);
+                let c_low = if k % 2 == 0 { c_even[row] } else { c_odd[row] };
+                assert_eq!(c_low + (((k >> 1) ^ j) << XOR_12_B_LOW_BITS), a ^ b);
+                assert!(a < 1 << 12 && b < 1 << 12 && !seen[a << 12 | b], "({a}, {b})");
+                seen[a << 12 | b] = true;
+            }
+        }
+    }
+    assert!(seen.iter().all(|&s| s));
 }

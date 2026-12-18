@@ -120,20 +120,28 @@ define_preprocessed_columns!(
 
 /// Bit widths of the bitwise-XOR lookup tables (three columns each; a table of `n` bits has
 /// `2^(2n)` rows).
-const XOR_TABLE_N_BITS: [u32; 5] = [4, 7, 8, 9, 10];
+const XOR_TABLE_N_BITS: [u32; 4] = [4, 7, 8, 9];
+/// Low bits of `a` and `b` in the `bitwise_xor_12_*` table (see `verify_bitwise_xor_12`).
+const XOR_12_A_LOW_BITS: u32 = 9;
+const XOR_12_B_LOW_BITS: u32 = 10;
+const XOR_12_LOG_SIZE: u32 = XOR_12_A_LOW_BITS + XOR_12_B_LOW_BITS;
+/// Columns of the `bitwise_xor_12_*` table: `a_low`, `b_low`, and the XORs of `b_low` with
+/// `a_low` and with `a_low | 2^9`.
+const N_XOR_12_TABLE_COLUMNS: usize = 4;
 /// Log size of the sequence column (`0..2^n`, used by `range_check_16`).
 const SEQ_LOG_SIZE: u32 = 16;
 /// Columns per bitwise-XOR table: `rhs`, `lhs`, and their XOR.
 const N_XOR_TABLE_COLUMNS: usize = 3;
 
 /// The ids and log sizes of the fixed lookup-table columns, in commitment order: the sequence
-/// column, then the three columns of the bitwise-XOR table of each bit width.
+/// column, the three columns of the bitwise-XOR table of each bit width, then the 12-bit table's.
 fn fixed_column_layout() -> impl Iterator<Item = (String, u32)> {
     chain!(
         [(format!("seq_{SEQ_LOG_SIZE}"), SEQ_LOG_SIZE)],
         XOR_TABLE_N_BITS.into_iter().flat_map(|n_bits| {
             (0..N_XOR_TABLE_COLUMNS).map(move |i| (format!("bitwise_xor_{n_bits}_{i}"), 2 * n_bits))
         }),
+        (0..N_XOR_12_TABLE_COLUMNS).map(|i| (format!("bitwise_xor_12_{i}"), XOR_12_LOG_SIZE)),
     )
 }
 
@@ -142,7 +150,22 @@ fn fixed_column_values() -> impl Iterator<Item = Vec<usize>> {
     chain!(
         [(0..1_usize << SEQ_LOG_SIZE).collect()],
         XOR_TABLE_N_BITS.into_iter().flat_map(xor_table_columns),
+        xor_12_table_columns(),
     )
+}
+
+/// The `bitwise_xor_12_*` columns, over `2^19` rows: row `i` holds `a_low = i >> 10`,
+/// `b_low = i & 1023`, `a_low ^ b_low` and `(a_low | 2^9) ^ b_low`.
+fn xor_12_table_columns() -> [Vec<usize>; N_XOR_12_TABLE_COLUMNS] {
+    let rows = 0..1_usize << XOR_12_LOG_SIZE;
+    let a_low = |row| row >> XOR_12_B_LOW_BITS;
+    let b_low = |row| row & ((1 << XOR_12_B_LOW_BITS) - 1);
+    [
+        rows.clone().map(a_low).collect(),
+        rows.clone().map(b_low).collect(),
+        rows.clone().map(|row| a_low(row) ^ b_low(row)).collect(),
+        rows.map(|row| (a_low(row) | (1 << XOR_12_A_LOW_BITS)) ^ b_low(row)).collect(),
+    ]
 }
 
 /// The three columns of the `bitwise_xor_{n_bits}` table, over its `2^(2 * n_bits)` rows: row `i`
@@ -448,6 +471,8 @@ impl PreProcessedTrace {
     /// - `bitwise_xor_{n}_{0,1,2}`: three columns per bit width n, where `_0` and `_1` run over
     ///   every ordered pair of n-bit values (`rhs`, `lhs`) and `_2` holds their XOR, used by the
     ///   `VerifyBitwiseXor` components.
+    /// - `bitwise_xor_12_{0..3}`: the base of the 12-bit table (`verify_bitwise_xor_12`), see
+    ///   [`xor_12_table_columns`].
     fn add_fixed_preprocessed_columns(pp_trace: &mut PreProcessedTrace) {
         for ((id, _log_size), column) in zip_eq(fixed_column_layout(), fixed_column_values()) {
             pp_trace.push_column(PreProcessedColumnId { id }, column);

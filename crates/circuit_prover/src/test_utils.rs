@@ -33,7 +33,7 @@ pub const TARGET_PADDING_SIZES: ComponentSizes = ComponentSizes {
     blake_g_gate: 1 << 20,
 };
 /// The number of preprocessed columns in a trace of a circuit.
-pub const CIRCUIT_N_PREPROCESSED_COLUMNS: usize = 45;
+pub const CIRCUIT_N_PREPROCESSED_COLUMNS: usize = 46;
 /// The Cairo verifier circuit's output digest for the privacy proof fixture
 /// (`test_data/multiverifier/proof_cairo.bin`): the eight words of the program's output
 /// Blake2s digest, exposed directly (the output memory cells encode this digest).
@@ -41,12 +41,13 @@ pub const PRIVACY_CAIRO_VERIFIER_OUTPUT_DIGEST: [u32; 8] =
     [2238863647, 930608170, 3577551515, 250236175, 3905226011, 365840198, 2418738012, 3030158971];
 
 /// The preprocessed root of the privacy Cairo verifier circuit.
-pub const PRIVACY_CAIRO_VERIFIER_PREPROCESSED_ROOT: [u32; 8] =
-    [3810943248, 138139648, 377121555, 60131630, 240384051, 810232698, 390562489, 1995459430];
+pub const PRIVACY_CAIRO_VERIFIER_PREPROCESSED_ROOT: [u32; 8] = [
+    2210282471, 1976300301, 2883133790, 3336151725, 1200439554, 3321543782, 1332868028, 2977890992,
+];
 
 /// The preprocessed root of the multiverifier circuit.
 pub const MULTIVERIFIER_PREPROCESSED_ROOT: [u32; 8] =
-    [1200193047, 769237956, 3453610982, 2265085164, 2133785528, 446246689, 803056912, 3201447093];
+    [2105768245, 3646529601, 655810676, 2285021541, 2026334558, 1618461795, 292875188, 2351168791];
 /// A multiverifier proof verifying two identical Cairo verifier proofs.
 pub const MULTIVERIFIER_OF_TWO_CAIRO_PROOFS_PATH: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/../../test_data/multiverifier/proof.bin");
@@ -92,6 +93,10 @@ pub fn multiverifier_preprocessed_column_log_sizes() -> OrderedHashMap<PreProces
         ("bitwise_xor_9_0", 18),
         ("bitwise_xor_9_1", 18),
         ("bitwise_xor_9_2", 18),
+        ("bitwise_xor_12_0", 19),
+        ("bitwise_xor_12_1", 19),
+        ("bitwise_xor_12_2", 19),
+        ("bitwise_xor_12_3", 19),
         ("blake_g_gate_input_addr_a", 20),
         ("blake_g_gate_input_addr_b", 20),
         ("blake_g_gate_input_addr_c", 20),
@@ -103,9 +108,6 @@ pub fn multiverifier_preprocessed_column_log_sizes() -> OrderedHashMap<PreProces
         ("blake_g_gate_output_addr_c", 20),
         ("blake_g_gate_output_addr_d", 20),
         ("blake_g_gate_multiplicity", 20),
-        ("bitwise_xor_10_0", 20),
-        ("bitwise_xor_10_1", 20),
-        ("bitwise_xor_10_2", 20),
         ("qm_31_ops_add_flag", 21),
         ("qm_31_ops_sub_flag", 21),
         ("qm_31_ops_mul_flag", 21),
