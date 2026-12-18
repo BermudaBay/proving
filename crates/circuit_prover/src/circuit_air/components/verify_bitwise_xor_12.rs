@@ -82,40 +82,45 @@ impl FrameworkEval for Eval {
 
 #[cfg(test)]
 mod tests {
-    use rand::rngs::SmallRng;
-    use rand::{Rng, SeedableRng};
     use stwo::core::air::accumulation::PointEvaluationAccumulator;
-    use stwo::core::fields::m31::P;
     use stwo::core::fields::qm31::QM31;
     use stwo_constraint_framework::PointEvaluator;
 
     use super::*;
 
-    /// Evaluates the constraints at seeded random mask values: a regression test of the AIR.
+    /// The `i`-th sample value. The Cairo test derives its inputs the same way.
+    fn value(i: u32) -> QM31 {
+        QM31::from_u32_unchecked(1000003 * i + 1, 1000033 * i + 2, 1000037 * i + 3, 1000039 * i + 4)
+    }
+
+    /// The evaluation result of `verify_bitwise_xor_12_point_evaluation`. The Cairo test
+    /// (`stwo_cairo_verifier/crates/circuit_air/src/components/verify_bitwise_xor_12.cairo`)
+    /// evaluates the same inputs to the same constant; keep the two in sync.
+    const VERIFY_BITWISE_XOR_12_EVAL_RESULT: QM31 =
+        QM31::from_u32_unchecked(1877225589, 1179811198, 1910028975, 83430221);
+
+    /// Evaluates the constraints at fixed mask values: preprocessed `value(0..4)`, trace
+    /// `value(4..36)`, interaction batches `value(36..52)` (the last one also at the previous row,
+    /// `value(52)`), claimed sum `value(53)`, random coefficient `value(54)`.
     #[test]
     fn verify_bitwise_xor_12_point_evaluation() {
-        let mut rng = SmallRng::seed_from_u64(12);
-        let mut qm31 = || {
-            QM31::from_u32_unchecked(
-                rng.random_range(0..P),
-                rng.random_range(0..P),
-                rng.random_range(0..P),
-                rng.random_range(0..P),
+        let n_batches = N_MULT_COLUMNS as u32 / 2;
+        let preprocessed_mask = (0..4).map(|i| vec![value(i)]).collect::<Vec<_>>();
+        let trace_mask =
+            (4..4 + N_TRACE_COLUMNS as u32).map(|i| vec![value(i)]).collect::<Vec<_>>();
+        // Each batch value is split into its SECURE_EXTENSION_DEGREE base columns; the last
+        // batch's columns are also sampled at the previous row.
+        let to_columns = |value: QM31| value.to_m31_array().map(QM31::from);
+        let last_batch = 36 + n_batches - 1;
+        let interaction_mask = (36..last_batch)
+            .flat_map(|i| to_columns(value(i)).map(|v| vec![v]))
+            .chain(
+                to_columns(value(52))
+                    .into_iter()
+                    .zip(to_columns(value(last_batch)))
+                    .map(|(prev, cur)| vec![prev, cur]),
             )
-        };
-        let preprocessed_mask = [(); 4].map(|_| vec![qm31()]);
-        let trace_mask = [(); N_TRACE_COLUMNS].map(|_| vec![qm31()]);
-        // One value per interaction column; the last batch's columns are also sampled at the
-        // previous row.
-        let n_interaction_columns = SECURE_EXTENSION_DEGREE * N_MULT_COLUMNS / 2;
-        let interaction_mask = (0..n_interaction_columns)
-            .map(|i| match i >= n_interaction_columns - SECURE_EXTENSION_DEGREE {
-                true => vec![qm31(), qm31()],
-                false => vec![qm31()],
-            })
             .collect::<Vec<_>>();
-        let claimed_sum = qm31();
-        let random_coeff = qm31();
         let mask = TreeVec::new(vec![
             preprocessed_mask.iter().collect(),
             trace_mask.iter().collect(),
@@ -126,19 +131,16 @@ mod tests {
             claim: Claim {},
             common_lookup_elements: relations::CommonLookupElements::dummy(),
         };
-        let mut accumulator = PointEvaluationAccumulator::new(random_coeff);
+        let mut accumulator = PointEvaluationAccumulator::new(value(54));
         // A denominator inverse of 1 gives the plain random linear combination of the constraints.
         eval.evaluate(PointEvaluator::new(
             mask,
             &mut accumulator,
             QM31::one(),
             LOG_SIZE,
-            claimed_sum,
+            value(53),
         ));
 
-        assert_eq!(
-            accumulator.finalize(),
-            QM31::from_u32_unchecked(604613404, 2135121316, 959642771, 1337346850)
-        );
+        assert_eq!(accumulator.finalize(), VERIFY_BITWISE_XOR_12_EVAL_RESULT);
     }
 }

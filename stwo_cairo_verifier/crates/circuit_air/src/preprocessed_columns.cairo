@@ -9,7 +9,7 @@
 
 use stwo_constraint_framework::PreprocessedColumnIdx;
 
-pub const NUM_PREPROCESSED_COLUMNS: u32 = 45;
+pub const NUM_PREPROCESSED_COLUMNS: u32 = 46;
 
 pub const BITWISE_XOR_4_0_IDX: PreprocessedColumnIdx = 0;
 pub const BITWISE_XOR_4_1_IDX: PreprocessedColumnIdx = 1;
@@ -35,35 +35,36 @@ pub const TRIPLE_XOR_INPUT_ADDR_2_IDX: PreprocessedColumnIdx = 15;
 pub const TRIPLE_XOR_OUTPUT_ADDR_IDX: PreprocessedColumnIdx = 16;
 pub const TRIPLE_XOR_MULTIPLICITY_IDX: PreprocessedColumnIdx = 17;
 
-pub const EQ_IN0_ADDRESS_IDX: PreprocessedColumnIdx = 18;
-pub const EQ_IN1_ADDRESS_IDX: PreprocessedColumnIdx = 19;
+pub const BITWISE_XOR_12_0_IDX: PreprocessedColumnIdx = 18;
+pub const BITWISE_XOR_12_1_IDX: PreprocessedColumnIdx = 19;
+pub const BITWISE_XOR_12_2_IDX: PreprocessedColumnIdx = 20;
+pub const BITWISE_XOR_12_3_IDX: PreprocessedColumnIdx = 21;
 
-pub const M_31_TO_U_32_INPUT_ADDR_IDX: PreprocessedColumnIdx = 20;
-pub const M_31_TO_U_32_OUTPUT_ADDR_IDX: PreprocessedColumnIdx = 21;
-pub const M_31_TO_U_32_MULTIPLICITY_IDX: PreprocessedColumnIdx = 22;
+pub const EQ_IN0_ADDRESS_IDX: PreprocessedColumnIdx = 22;
+pub const EQ_IN1_ADDRESS_IDX: PreprocessedColumnIdx = 23;
 
-pub const BITWISE_XOR_10_0_IDX: PreprocessedColumnIdx = 23;
-pub const BITWISE_XOR_10_1_IDX: PreprocessedColumnIdx = 24;
-pub const BITWISE_XOR_10_2_IDX: PreprocessedColumnIdx = 25;
+pub const M_31_TO_U_32_INPUT_ADDR_IDX: PreprocessedColumnIdx = 24;
+pub const M_31_TO_U_32_OUTPUT_ADDR_IDX: PreprocessedColumnIdx = 25;
+pub const M_31_TO_U_32_MULTIPLICITY_IDX: PreprocessedColumnIdx = 26;
 
 // qm_31_ops_* (log_size=23).
-pub const QM_31_OPS_ADD_FLAG_IDX: PreprocessedColumnIdx = 26;
-pub const QM_31_OPS_SUB_FLAG_IDX: PreprocessedColumnIdx = 27;
-pub const QM_31_OPS_MUL_FLAG_IDX: PreprocessedColumnIdx = 28;
-pub const QM_31_OPS_POINTWISE_MUL_FLAG_IDX: PreprocessedColumnIdx = 29;
-pub const QM_31_OPS_IN_0_ADDRESS_IDX: PreprocessedColumnIdx = 30;
-pub const QM_31_OPS_IN_1_ADDRESS_IDX: PreprocessedColumnIdx = 31;
-pub const QM_31_OPS_OUT_ADDRESS_IDX: PreprocessedColumnIdx = 32;
-pub const QM_31_OPS_MULTS_IDX: PreprocessedColumnIdx = 33;
+pub const QM_31_OPS_ADD_FLAG_IDX: PreprocessedColumnIdx = 27;
+pub const QM_31_OPS_SUB_FLAG_IDX: PreprocessedColumnIdx = 28;
+pub const QM_31_OPS_MUL_FLAG_IDX: PreprocessedColumnIdx = 29;
+pub const QM_31_OPS_POINTWISE_MUL_FLAG_IDX: PreprocessedColumnIdx = 30;
+pub const QM_31_OPS_IN_0_ADDRESS_IDX: PreprocessedColumnIdx = 31;
+pub const QM_31_OPS_IN_1_ADDRESS_IDX: PreprocessedColumnIdx = 32;
+pub const QM_31_OPS_OUT_ADDRESS_IDX: PreprocessedColumnIdx = 33;
+pub const QM_31_OPS_MULTS_IDX: PreprocessedColumnIdx = 34;
 
-pub const BLAKE_G_GATE_INPUT_ADDR_A_IDX: PreprocessedColumnIdx = 34;
-pub const BLAKE_G_GATE_INPUT_ADDR_B_IDX: PreprocessedColumnIdx = 35;
-pub const BLAKE_G_GATE_INPUT_ADDR_C_IDX: PreprocessedColumnIdx = 36;
-pub const BLAKE_G_GATE_INPUT_ADDR_D_IDX: PreprocessedColumnIdx = 37;
-pub const BLAKE_G_GATE_INPUT_ADDR_F_0_IDX: PreprocessedColumnIdx = 38;
-pub const BLAKE_G_GATE_INPUT_ADDR_F_1_IDX: PreprocessedColumnIdx = 39;
-pub const BLAKE_G_GATE_OUTPUT_ADDR_A_IDX: PreprocessedColumnIdx = 40;
-pub const BLAKE_G_GATE_OUTPUT_ADDR_B_IDX: PreprocessedColumnIdx = 41;
-pub const BLAKE_G_GATE_OUTPUT_ADDR_C_IDX: PreprocessedColumnIdx = 42;
-pub const BLAKE_G_GATE_OUTPUT_ADDR_D_IDX: PreprocessedColumnIdx = 43;
-pub const BLAKE_G_GATE_MULTIPLICITY_IDX: PreprocessedColumnIdx = 44;
+pub const BLAKE_G_GATE_INPUT_ADDR_A_IDX: PreprocessedColumnIdx = 35;
+pub const BLAKE_G_GATE_INPUT_ADDR_B_IDX: PreprocessedColumnIdx = 36;
+pub const BLAKE_G_GATE_INPUT_ADDR_C_IDX: PreprocessedColumnIdx = 37;
+pub const BLAKE_G_GATE_INPUT_ADDR_D_IDX: PreprocessedColumnIdx = 38;
+pub const BLAKE_G_GATE_INPUT_ADDR_F_0_IDX: PreprocessedColumnIdx = 39;
+pub const BLAKE_G_GATE_INPUT_ADDR_F_1_IDX: PreprocessedColumnIdx = 40;
+pub const BLAKE_G_GATE_OUTPUT_ADDR_A_IDX: PreprocessedColumnIdx = 41;
+pub const BLAKE_G_GATE_OUTPUT_ADDR_B_IDX: PreprocessedColumnIdx = 42;
+pub const BLAKE_G_GATE_OUTPUT_ADDR_C_IDX: PreprocessedColumnIdx = 43;
+pub const BLAKE_G_GATE_OUTPUT_ADDR_D_IDX: PreprocessedColumnIdx = 44;
+pub const BLAKE_G_GATE_MULTIPLICITY_IDX: PreprocessedColumnIdx = 45;
