@@ -37,6 +37,7 @@ pub fn mix_fri_config<Value: IValue>(
         n_queries,
         log_last_layer_degree_bound,
         fold_step,
+        commit_pow_bits,
     } = params;
     let words = [
         *pow_bits,
@@ -44,20 +45,29 @@ pub fn mix_fri_config<Value: IValue>(
         (*n_queries).try_into().unwrap(),
         *log_last_layer_degree_bound,
         *fold_step,
+        *commit_pow_bits,
     ]
     .map(|value| U32Wrapper::const_u32(context, value));
-    channel.mix_u32s(context, words.into_iter());
+    // As `FriParams::mix_into`: `commit_pow_bits` only when nonzero.
+    let n_words = if *commit_pow_bits == 0 { 5 } else { 6 };
+    channel.mix_u32s(context, words.into_iter().take(n_words));
 }
 
-/// Commits to the FRI layers and returns the random alphas.
+/// Commits to the FRI layers and returns the random alphas. Each layer's root is mixed, then its
+/// fold nonce (if `commit_pow_bits` > 0) is checked and mixed, then its alpha is drawn.
 pub fn fri_commit(
     context: &mut Context<impl IValue>,
     channel: &mut Channel,
     proof: &FriCommitProof<Var>,
+    commit_pow_bits: u32,
 ) -> Vec<Var> {
     let mut alphas = Vec::new();
+    let mut fold_pow_nonces = proof.fold_pow_nonces.iter();
     for root in &proof.layer_commitments {
         channel.mix_commitment(context, root);
+        if commit_pow_bits > 0 {
+            channel.pow(context, commit_pow_bits, *fold_pow_nonces.next().unwrap());
+        }
         alphas.push(channel.draw_qm31(context));
     }
     channel.mix_qm31s(context, proof.last_layer_coefs.iter().cloned());
@@ -77,7 +87,7 @@ pub fn fri_decommit<Value: IValue>(
     alphas: &[Var],
 ) {
     let FriProof {
-        commit: FriCommitProof { layer_commitments, last_layer_coefs },
+        commit: FriCommitProof { layer_commitments, fold_pow_nonces: _, last_layer_coefs },
         pow_nonce: _,
         auth_paths,
         witness: FriWitness(witness_per_query_per_tree),

@@ -12,6 +12,7 @@ use thiserror::Error;
 use super::channel::{Channel, MerkleChannel};
 use super::fields::qm31::{QM31, SECURE_EXTENSION_DEGREE, SecureField};
 use super::poly::circle::CircleDomain;
+use super::proof_of_work::verify_commit_pow;
 use super::queries::{Queries, draw_queries};
 use crate::core::circle::Coset;
 use crate::core::fft::ibutterfly;
@@ -39,6 +40,10 @@ pub struct FriParams {
     pub n_queries: usize,
     /// The step of the folds in FRI's layers.
     pub fold_step: u32,
+    /// The number of proof of work bits before each commit-phase challenge: the OODS quotient
+    /// coefficient and every fold. Zero disables these grinds (no nonce is checked or mixed).
+    #[serde(default)]
+    pub commit_pow_bits: u32,
 }
 
 impl FriParams {
@@ -69,20 +74,42 @@ impl FriParams {
         assert!(Self::LOG_LAST_LAYER_DEGREE_BOUND_RANGE.contains(&log_last_layer_degree_bound));
         assert!(Self::LOG_BLOWUP_FACTOR_RANGE.contains(&log_blowup_factor));
         assert!(fold_step > 0, "Line fold step must be positive.");
-        Self { pow_bits, log_blowup_factor, log_last_layer_degree_bound, n_queries, fold_step }
+        Self {
+            pow_bits,
+            log_blowup_factor,
+            log_last_layer_degree_bound,
+            n_queries,
+            fold_step,
+            commit_pow_bits: 0,
+        }
     }
 
-    pub fn mix_into(&self, channel: &mut impl Channel) {
-        let Self { pow_bits, log_blowup_factor, n_queries, log_last_layer_degree_bound, fold_step } =
-            self;
+    /// Sets [`Self::commit_pow_bits`].
+    pub const fn with_commit_pow_bits(self, commit_pow_bits: u32) -> Self {
+        Self { commit_pow_bits, ..self }
+    }
 
-        channel.mix_u32s(&[
+    /// Mixes the parameters into the channel. `commit_pow_bits` is appended only when nonzero, so
+    /// the transcript without commit grinding is unchanged.
+    pub fn mix_into(&self, channel: &mut impl Channel) {
+        let Self {
+            pow_bits,
+            log_blowup_factor,
+            n_queries,
+            log_last_layer_degree_bound,
+            fold_step,
+            commit_pow_bits,
+        } = self;
+
+        let params = [
             *pow_bits,
             *log_blowup_factor,
             (*n_queries).try_into().unwrap(),
             *log_last_layer_degree_bound,
             *fold_step,
-        ]);
+            *commit_pow_bits,
+        ];
+        channel.mix_u32s(if *commit_pow_bits == 0 { &params[..5] } else { &params });
     }
 
     pub const fn last_layer_domain_size(&self) -> usize {
@@ -162,7 +189,21 @@ impl<MC: MerkleChannel> FriVerifier<MC> {
         proof: FriProof<MC::H>,
         column_bound: CirclePolyDegreeBound,
     ) -> Result<Self, FriVerificationError> {
+        let n_folds = if params.commit_pow_bits == 0 { 0 } else { 1 + proof.inner_layers.len() };
+        if proof.fold_proofs_of_work.len() != n_folds {
+            return Err(FriVerificationError::InvalidNumFriLayers);
+        }
+        let mut fold_proofs_of_work = proof.fold_proofs_of_work.iter().copied();
+        // Without commit grinding there are no nonces, and `verify_commit_pow` expects 0.
+        let mut verify_fold_pow = |channel: &mut MC::C| {
+            let nonce = fold_proofs_of_work.next().unwrap_or(0);
+            verify_commit_pow(channel, params.commit_pow_bits, nonce)
+                .then_some(())
+                .ok_or(FriVerificationError::FoldProofOfWork)
+        };
+
         MC::mix_hash(channel, proof.first_layer.commitment);
+        verify_fold_pow(channel)?;
 
         let column_commitment_domain =
             CanonicCoset::new(column_bound.log_degree_bound + params.log_blowup_factor)
@@ -190,6 +231,7 @@ impl<MC: MerkleChannel> FriVerifier<MC> {
         let n_inner_layers = proof.inner_layers.len();
         for (layer_index, proof) in proof.inner_layers.into_iter().enumerate() {
             MC::mix_hash(channel, proof.commitment);
+            verify_fold_pow(channel)?;
 
             // Compute the folding step.
             let is_last = layer_index == n_inner_layers - 1;
@@ -377,6 +419,8 @@ pub enum FriVerificationError {
     LastLayerEvaluationsInvalid,
     #[error("proof of work is invalid")]
     ProofOfWork,
+    #[error("fold proof of work is invalid")]
+    FoldProofOfWork,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -425,6 +469,10 @@ pub struct FriProof<H: MerkleHasherLifted> {
     pub first_layer: FriLayerProof<H>,
     pub inner_layers: Vec<FriLayerProof<H>>,
     pub last_layer_poly: LinePoly,
+    /// Nonces ground before each fold challenge (the first layer's, then each inner layer's), see
+    /// [`FriParams::commit_pow_bits`]. Empty when it is zero.
+    #[serde(default)]
+    pub fold_proofs_of_work: Vec<u64>,
     /// Nonce for the proof of work that gates the query phase.
     pub proof_of_work: u64,
 }
@@ -849,7 +897,7 @@ mod tests {
     use crate::core::queries::Queries;
     use crate::core::test_utils::test_channel;
     use crate::core::utils::bit_reverse_index;
-    use crate::core::vcs_lifted::blake2_merkle::Blake2sMerkleChannel;
+    use crate::core::vcs_lifted::blake2_merkle::{Blake2sMerkleChannel, Blake2sMerkleHasher};
     use crate::m31;
     use crate::prover::backend::cpu::{CpuCirclePoly, fold_line_cpu};
     use crate::prover::backend::{ColumnOps, CpuBackend};
@@ -974,6 +1022,64 @@ mod tests {
         let verifier = FriVerifier::commit(&mut test_channel(), config, proof, bound).unwrap();
 
         verifier.decommit_on_queries(&queries, decommitment_value)
+    }
+
+    /// A proof with fold grinding (`commit_pow_bits` = 8) over 3 inner layers.
+    fn grinding_proof()
+    -> (FriParams, super::FriProof<Blake2sMerkleHasher>, Vec<SecureField>, Queries) {
+        const LOG_DEGREE: u32 = 6;
+        let column = polynomial_evaluation(LOG_DEGREE, LOG_BLOWUP_FACTOR);
+        let twiddles = CpuBackend::precompute_twiddles(column.domain.half_coset);
+        let queries = Queries::from_positions(vec![5, 37], column.domain.log_size());
+        let config =
+            FriParams::new(0, 1, LOG_BLOWUP_FACTOR, queries.len(), 1).with_commit_pow_bits(8);
+        let decommitment_value = query_polynomial(&column, &queries);
+        let prover = FriProver::commit(&mut test_channel(), config, &column, &twiddles);
+        let proof = prover.decommit_on_queries(&queries, 0).proof;
+        (config, proof, decommitment_value, queries)
+    }
+
+    #[test]
+    fn valid_proof_with_fold_grinding_passes_verification() -> Result<(), FriVerificationError> {
+        let (config, proof, decommitment_value, queries) = grinding_proof();
+        assert_eq!(proof.fold_proofs_of_work.len(), 1 + proof.inner_layers.len());
+        let bound = CirclePolyDegreeBound::new(6);
+        let verifier = FriVerifier::commit(&mut test_channel(), config, proof, bound)?;
+
+        verifier.decommit_on_queries(&queries, decommitment_value)
+    }
+
+    #[test]
+    fn bad_fold_nonce_fails_verification() {
+        let (config, proof, ..) = grinding_proof();
+        let bound = CirclePolyDegreeBound::new(6);
+        for layer in 0..proof.fold_proofs_of_work.len() {
+            // About 1 in 2^8 nonces passes: take the first altered one that fails.
+            let error = (1..)
+                .find_map(|delta| {
+                    let mut bad_proof = proof.clone();
+                    bad_proof.fold_proofs_of_work[layer] += delta;
+                    FriVerifier::commit(&mut test_channel(), config, bad_proof, bound).err()
+                })
+                .unwrap();
+            assert!(matches!(error, FriVerificationError::FoldProofOfWork));
+        }
+    }
+
+    #[test]
+    fn fold_nonces_must_match_config() {
+        let (config, proof, ..) = grinding_proof();
+        let bound = CirclePolyDegreeBound::new(6);
+
+        let mut missing_nonce = proof.clone();
+        missing_nonce.fold_proofs_of_work.pop();
+        let verifier = FriVerifier::commit(&mut test_channel(), config, missing_nonce, bound);
+        assert!(matches!(verifier, Err(FriVerificationError::InvalidNumFriLayers)));
+
+        // Without grinding the proof carries no nonces.
+        let no_grinding = config.with_commit_pow_bits(0);
+        let verifier = FriVerifier::commit(&mut test_channel(), no_grinding, proof, bound);
+        assert!(matches!(verifier, Err(FriVerificationError::InvalidNumFriLayers)));
     }
 
     #[test]

@@ -102,15 +102,17 @@ mod tests {
     use itertools::Itertools;
     use num_traits::{One, Zero};
     use stwo::core::air::Component;
-    use stwo::core::channel::Blake2sChannel;
     #[cfg(not(target_arch = "wasm32"))]
     use stwo::core::channel::Poseidon252Channel;
+    use stwo::core::channel::{Blake2sChannel, Keccak256Channel};
     use stwo::core::fields::m31::BaseField;
     use stwo::core::fields::qm31::SecureField;
-    use stwo::core::fri::FriParams;
+    use stwo::core::fri::{FriParams, FriVerificationError};
     use stwo::core::pcs::{CommitmentSchemeVerifier, PcsConfig, TreeVec};
     use stwo::core::poly::circle::CanonicCoset;
+    use stwo::core::proof::StarkProof;
     use stwo::core::vcs_lifted::blake2_merkle::Blake2sMerkleChannel;
+    use stwo::core::vcs_lifted::keccak192_merkle::{Keccak192MerkleChannel, Keccak192MerkleHasher};
     #[cfg(not(target_arch = "wasm32"))]
     use stwo::core::vcs_lifted::poseidon252_merkle::Poseidon252MerkleChannel;
     use stwo::core::verifier::{VerificationError, verify};
@@ -306,6 +308,77 @@ mod tests {
         // The genuine nonce still verifies, so the rejection above is due to the nonce alone and
         // `verify_with_oods_nonce` leaves no channel state behind.
         verify_with_oods_nonce(valid_nonce).unwrap();
+    }
+
+    /// Commit grinding (`commit_pow_bits`) over Keccak-192 Merkle trees: the proof verifies, and a
+    /// bad quotient or fold nonce is rejected.
+    #[test]
+    fn test_wide_fib_commit_grinding_keccak192() {
+        type MC = Keccak192MerkleChannel;
+        let log_n_instances = 6;
+        let fri_params = FriParams::new(10, 0, 1, 3, 2).with_commit_pow_bits(8);
+        let config = PcsConfig {
+            fri_params,
+            trace_lifting_log_size: log_n_instances + fri_params.log_blowup_factor,
+            // The preprocessed tree is empty, so it is not lifted.
+            preprocessed_lifting_log_size: 0,
+        };
+        let twiddles = SimdBackend::precompute_twiddles(
+            CanonicCoset::new(log_n_instances + 1 + fri_params.log_blowup_factor)
+                .circle_domain()
+                .half_coset,
+        );
+        let prover_channel = &mut Keccak256Channel::default();
+        let mut commitment_scheme =
+            CommitmentSchemeProver::<SimdBackend, MC>::new(config, &twiddles);
+        let mut tree_builder = commitment_scheme.tree_builder();
+        tree_builder.extend_evals(vec![]);
+        tree_builder.commit(prover_channel);
+        let trace =
+            generate_trace::<FIB_SEQUENCE_LENGTH, _>(&generate_test_inputs(log_n_instances));
+        let mut tree_builder = commitment_scheme.tree_builder();
+        tree_builder.extend_evals(trace);
+        tree_builder.commit(prover_channel);
+        let component = WideFibonacciComponent::new(
+            &mut TraceLocationAllocator::default(),
+            WideFibonacciEval::<FIB_SEQUENCE_LENGTH> { log_n_rows: log_n_instances },
+            SecureField::zero(),
+        );
+        let proof =
+            prove::<SimdBackend, MC>(&[&component], prover_channel, commitment_scheme).unwrap();
+        assert_eq!(
+            proof.fri_proof.fold_proofs_of_work.len(),
+            1 + proof.fri_proof.inner_layers.len()
+        );
+
+        let sizes = component.trace_log_degree_bounds();
+        let verify_proof = |proof: StarkProof<Keccak192MerkleHasher>| {
+            let channel = &mut Keccak256Channel::default();
+            let scheme = &mut CommitmentSchemeVerifier::<MC>::new(config);
+            scheme.commit(proof.commitments[0], &sizes[0], channel);
+            scheme.commit(proof.commitments[1], &sizes[1], channel);
+            verify(&[&component], channel, scheme, proof)
+        };
+        verify_proof(proof.clone()).unwrap();
+
+        // About 1 in 2^8 nonces passes: take the first altered one that fails.
+        let first_error = |tamper: &dyn Fn(&mut StarkProof<Keccak192MerkleHasher>, u64)| {
+            (1..)
+                .find_map(|delta| {
+                    let mut bad_proof = proof.clone();
+                    tamper(&mut bad_proof, delta);
+                    verify_proof(bad_proof).err()
+                })
+                .unwrap()
+        };
+        assert!(matches!(
+            first_error(&|p, delta| p.0.quotient_proof_of_work += delta),
+            VerificationError::QuotientProofOfWork
+        ));
+        assert!(matches!(
+            first_error(&|p, delta| p.0.fri_proof.fold_proofs_of_work[1] += delta),
+            VerificationError::Fri(FriVerificationError::FoldProofOfWork)
+        ));
     }
 
     /// Tests the subdomain evaluation path (log_expansion > 0) by using log_blowup_factor = 2

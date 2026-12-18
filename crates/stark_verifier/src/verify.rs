@@ -167,11 +167,17 @@ pub fn verify<Value: IValue>(
     );
     eq(context, composition_eval, expected_composition_eval);
 
+    // Proof of work before the OODS quotient coefficient (`commit_pow_bits`).
+    let commit_pow_bits = config.fri.params.commit_pow_bits;
+    if let Some(nonce) = proof.quotient_pow_nonce {
+        channel.pow(context, commit_pow_bits, nonce);
+    }
+
     // Draw a random challenge for the linear combination of the OODS quotients.
     let oods_quotient_coef = channel.draw_qm31(context);
 
     // Run the commit phase of FRI.
-    let fri_alphas = fri_commit(context, &mut channel, &proof.fri.commit);
+    let fri_alphas = fri_commit(context, &mut channel, &proof.fri.commit, commit_pow_bits);
 
     // Proof of work before query selection.
     channel.pow(context, config.fri.params.pow_bits, proof.fri.pow_nonce);

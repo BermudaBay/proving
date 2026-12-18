@@ -14,4 +14,6 @@ pub trait Hash:
     + Serialize
     + for<'de> Deserialize<'de>
 {
+    /// Bytes a hash takes in a serialized proof.
+    const ENCODED_SIZE: usize = core::mem::size_of::<Self>();
 }

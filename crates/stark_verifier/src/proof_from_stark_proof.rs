@@ -58,6 +58,11 @@ pub fn proof_from_stark_proof(
                     fri_proof.inner_layers.iter().map(|layer| layer.commitment.into()),
                 )
                 .collect(),
+                fold_pow_nonces: fri_proof
+                    .fold_proofs_of_work
+                    .iter()
+                    .map(|n| pow_nonce_words(*n))
+                    .collect(),
                 last_layer_coefs: (*fri_proof.last_layer_poly).to_vec(),
             },
             pow_nonce: pow_nonce_words(fri_proof.proof_of_work),
@@ -66,6 +71,8 @@ pub fn proof_from_stark_proof(
         },
         oods_pow_nonce: pow_nonce_words(proof.proof.oods_proof_of_work),
         interaction_pow_nonce: pow_nonce_words(interaction_pow_nonce),
+        quotient_pow_nonce: (config.fri.params.commit_pow_bits > 0)
+            .then(|| pow_nonce_words(proof.proof.quotient_proof_of_work)),
         channel_salt: qm31_from_u32s(channel_salt, 0, 0, 0),
     }
 }

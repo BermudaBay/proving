@@ -339,6 +339,15 @@ impl<Value: IValue, T: Guess<Value>> Guess<Value> for Vec<T> {
     }
 }
 
+/// Implementation of [Guess] for [Option].
+impl<Value: IValue, T: Guess<Value>> Guess<Value> for Option<T> {
+    type Target = Option<T::Target>;
+
+    fn guess(&self, context: &mut Context<Value>) -> Self::Target {
+        self.as_ref().map(|value| value.guess(context))
+    }
+}
+
 /// Implementation of [Guess] for `[T; N]`.
 impl<Value: IValue, T: Guess<Value>, const N: usize> Guess<Value> for [T; N] {
     type Target = [T::Target; N];

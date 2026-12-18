@@ -30,11 +30,13 @@ where
             config,
             commitments,
             oods_proof_of_work,
+            quotient_proof_of_work,
             sampled_values,
             decommitments,
             queried_values,
             fri_proof,
         } = commitment_scheme_proof;
+        assert_eq!(*quotient_proof_of_work, 0, "The Cairo verifier has no commit grinding.");
 
         // Change the layout of the queried values to match the one expected by the Cairo verifier.
         let trace_and_interaction_trace_log_sizes = claim.log_sizes();

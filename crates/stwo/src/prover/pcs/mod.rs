@@ -17,6 +17,7 @@ use crate::core::pcs::quotients::{
 use crate::core::pcs::utils::prepare_preprocessed_query_positions;
 use crate::core::pcs::{PcsConfig, TreeSubspan, TreeVec};
 use crate::core::poly::circle::CanonicCoset;
+use crate::core::proof_of_work::grind_commit;
 use crate::core::utils::MaybeOwned;
 use crate::core::vcs_lifted::hasher::Hasher;
 use crate::core::vcs_lifted::verifier::ExtendedMerkleDecommitmentLifted;
@@ -236,6 +237,8 @@ impl<'a, B: BackendForChannel<MC>, MC: MerkleChannel> CommitmentSchemeProver<'a,
         let sampled_values =
             samples.as_cols_ref().map_cols(|x| x.iter().map(|o| o.value).collect());
         channel.mix_felts(&sampled_values.clone().flatten_cols());
+        let quotient_proof_of_work =
+            grind_commit::<_, B>(channel, self.config.fri_params.commit_pow_bits);
 
         let columns = self.evaluations();
         print_column_size_histogram::<B, MC>(&columns);
@@ -305,6 +308,7 @@ impl<'a, B: BackendForChannel<MC>, MC: MerkleChannel> CommitmentSchemeProver<'a,
                 fri_proof: fri_proof.proof,
                 config: self.config,
                 oods_proof_of_work,
+                quotient_proof_of_work,
             },
             aux: CommitmentSchemeProofAux {
                 unsorted_query_locations,

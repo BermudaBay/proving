@@ -125,6 +125,10 @@ pub fn deserialize_proof_with_config(
     let eval_domain_auth_paths = deserialize_eval_domain_auth_paths(data, config)?;
     let oods_pow_nonce = <[U32Wrapper<QM31>; N_POW_NONCE_WORDS]>::deserialize(data)?;
     let interaction_pow_nonce = <[U32Wrapper<QM31>; N_POW_NONCE_WORDS]>::deserialize(data)?;
+    let quotient_pow_nonce = match config.fri.params.commit_pow_bits {
+        0 => None,
+        _ => Some(<[U32Wrapper<QM31>; N_POW_NONCE_WORDS]>::deserialize(data)?),
+    };
     let fri = deserialize_fri_proof(data, &config.fri)?;
 
     Ok(Proof {
@@ -141,6 +145,7 @@ pub fn deserialize_proof_with_config(
         eval_domain_auth_paths,
         oods_pow_nonce,
         interaction_pow_nonce,
+        quotient_pow_nonce,
         fri,
     })
 }
@@ -203,8 +208,10 @@ fn deserialize_fri_commit_proof(
 ) -> DeserializeResult<FriCommitProof<QM31>> {
     let n_layers = all_fold_steps.len();
     let n_last_layer_coefs = 1 << config.log_last_layer_degree_bound;
+    let n_fold_pow_nonces = if config.commit_pow_bits == 0 { 0 } else { n_layers };
     Ok(FriCommitProof {
         layer_commitments: deserialize_vec(data, n_layers)?,
+        fold_pow_nonces: deserialize_vec(data, n_fold_pow_nonces)?,
         last_layer_coefs: deserialize_vec(data, n_last_layer_coefs)?,
     })
 }

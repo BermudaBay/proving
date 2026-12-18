@@ -136,7 +136,9 @@ fn render_multiverifier_consts(fri_params: FriParams, target_sizes: &ComponentSi
         log_last_layer_degree_bound,
         n_queries,
         fold_step,
+        commit_pow_bits,
     } = fri_params;
+    assert_eq!(commit_pow_bits, 0, "The Cairo verifier has no commit grinding.");
 
     let mut out = String::new();
     let w = &mut out;

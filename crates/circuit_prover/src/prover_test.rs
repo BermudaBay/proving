@@ -352,6 +352,21 @@ fn test_prove_and_circuit_verify_triple_xor_context() {
     circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
 }
 
+/// Proves a circuit with commit grinding and verifies it in the circuit verifier.
+#[test]
+fn test_prove_and_circuit_verify_with_commit_grinding() {
+    let mut fibonacci_context = build_fibonacci_context().finalize(false);
+    let prover = CircuitProver::<Blake2sMerkleChannel>::new(
+        &mut fibonacci_context,
+        FriParams::test_params().with_commit_pow_bits(8),
+    );
+    let circuit_proof = prover.prove_circuit(fibonacci_context.values()).unwrap();
+    let fri_proof = &circuit_proof.stark_proof.proof.fri_proof;
+    assert_eq!(fri_proof.fold_proofs_of_work.len(), 1 + fri_proof.inner_layers.len());
+    let preprocessed_root = preprocessed_root_from_proof(&circuit_proof);
+    circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
+}
+
 /// Extract the preprocessed-trace Merkle root (`commitments[0]`) from a `CircuitProof` as
 /// `[u32; 8]`.
 fn preprocessed_root_from_proof(circuit_proof: &CircuitProof<Blake2sMerkleHasher>) -> [u32; 8] {

@@ -2,15 +2,19 @@ use circuits::context::TraceContext;
 use circuits::hash::HashValue;
 use circuits::ivalue::qm31_from_u32s;
 use circuits::ops::Guess;
+use itertools::Itertools;
 use rstest::rstest;
+use stwo::core::channel::{Blake2sChannel, Channel as StwoChannel, MerkleChannel};
 use stwo::core::circle::Coset;
 use stwo::core::fields::qm31::SecureField;
 use stwo::core::fri::fold_coset as stwo_fold_coset;
 use stwo::core::poly::line::LineDomain;
 use stwo::core::utils::bit_reverse_index;
+use stwo::core::vcs::blake2_hash::Blake2sHasher;
+use stwo::core::vcs_lifted::blake2_merkle::Blake2sMerkleChannel;
 
 use super::fri_commit;
-use crate::channel::Channel;
+use crate::channel::{Channel, pow_nonce_words};
 use crate::fri::{fold_coset, validate_query_position_in_coset};
 use crate::fri_proof::FriCommitProof;
 
@@ -43,11 +47,12 @@ fn test_fri_commit_regression() {
                 1663098736,
             ]),
         ],
+        fold_pow_nonces: vec![],
         last_layer_coefs: vec![qm31_from_u32s(1802004671, 1018373769, 131996621, 1575090881)],
     };
     let proof_vars = proof.guess(&mut context);
 
-    let alphas = fri_commit(&mut context, &mut channel, &proof_vars);
+    let alphas = fri_commit(&mut context, &mut channel, &proof_vars, 0);
     assert_eq!(alphas.len(), 4);
     assert_eq!(context.get(alphas[0]), qm31_from_u32s(2095340924, 55847775, 622739305, 1487645426));
     assert_eq!(context.get(alphas[1]), qm31_from_u32s(1841835271, 88682846, 943566863, 1832748979));
@@ -66,6 +71,44 @@ fn test_fri_commit_regression() {
     }
 
     context.validate_circuit();
+}
+
+/// With fold grinding the circuit's commit phase draws the same alphas as stwo's transcript (mix
+/// root, check and mix the nonce, draw), and rejects a bad nonce.
+#[rstest]
+#[case::success(true)]
+#[case::bad_nonce(false)]
+fn test_fri_commit_with_grinding_matches_stwo(#[case] success: bool) {
+    const POW_BITS: u32 = 8;
+    let mut context = TraceContext::default();
+    let mut channel = Channel::new(&mut context);
+    let mut stwo_channel = Blake2sChannel::default();
+
+    let roots = (0..3_u8).map(|i| Blake2sHasher::hash(&[i])).collect_vec();
+    let mut nonces = vec![];
+    let mut expected_alphas = vec![];
+    for (i, root) in roots.iter().enumerate() {
+        Blake2sMerkleChannel::mix_hash(&mut stwo_channel, *root);
+        let passes = |nonce: &u64| stwo_channel.verify_pow_nonce(POW_BITS, *nonce);
+        let nonce = (0..).find(passes).unwrap();
+        // The bad case gives the second layer the first nonce that fails.
+        nonces.push(if success || i != 1 { nonce } else { (0..).find(|n| !passes(n)).unwrap() });
+        stwo_channel.mix_u64(nonce);
+        expected_alphas.push(stwo_channel.draw_secure_felt());
+    }
+
+    let proof = FriCommitProof {
+        layer_commitments: roots.iter().map(|root| HashValue::from(*root)).collect(),
+        fold_pow_nonces: nonces.iter().map(|nonce| pow_nonce_words(*nonce)).collect(),
+        last_layer_coefs: vec![qm31_from_u32s(1, 2, 3, 4)],
+    };
+    let proof_vars = proof.guess(&mut context);
+    let alphas = fri_commit(&mut context, &mut channel, &proof_vars, POW_BITS);
+
+    assert_eq!(context.is_circuit_valid(), success);
+    if success {
+        assert_eq!(alphas.iter().map(|alpha| context.get(*alpha)).collect_vec(), expected_alphas);
+    }
 }
 
 #[test]
