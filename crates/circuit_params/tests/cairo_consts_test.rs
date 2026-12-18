@@ -90,7 +90,7 @@ fn layout(target_sizes: &ComponentSizes) -> Vec<(String, u32)> {
 
 /// The Cairo `PerComponent` field a preprocessed column id belongs to. The fixed lookup tables
 /// belong to their verifying components, whose Cairo names are legacy (`range_check_16` owns
-/// `seq_16`; `verify_bitwise_xor_12` verifies 12-bit xor via the 10-bit table).
+/// `seq_16`).
 fn cairo_component(id: &str) -> &'static str {
     match id {
         _ if id.starts_with("eq_") => "eq",
@@ -103,7 +103,7 @@ fn cairo_component(id: &str) -> &'static str {
         _ if id.starts_with("bitwise_xor_7_") => "verify_bitwise_xor_7",
         _ if id.starts_with("bitwise_xor_8_") => "verify_bitwise_xor_8",
         _ if id.starts_with("bitwise_xor_9_") => "verify_bitwise_xor_9",
-        _ if id.starts_with("bitwise_xor_10_") => "verify_bitwise_xor_12",
+        _ if id.starts_with("bitwise_xor_12_") => "verify_bitwise_xor_12",
         _ => panic!("unknown preprocessed column id {id:?}"),
     }
 }
@@ -176,7 +176,7 @@ fn render_multiverifier_consts(fri_params: FriParams, target_sizes: &ComponentSi
     writeln!(w, "    m_31_to_u_32: {},", log_of("m31_to_u32_input_addr")).unwrap();
     writeln!(w, "    blake_g_gate: {},", log_of("blake_g_gate_input_addr_a")).unwrap();
     writeln!(w, "    verify_bitwise_xor_8: {},", log_of("bitwise_xor_8_0")).unwrap();
-    writeln!(w, "    verify_bitwise_xor_12: {},", log_of("bitwise_xor_10_0")).unwrap();
+    writeln!(w, "    verify_bitwise_xor_12: {},", log_of("bitwise_xor_12_0")).unwrap();
     writeln!(w, "    verify_bitwise_xor_4: {},", log_of("bitwise_xor_4_0")).unwrap();
     writeln!(w, "    verify_bitwise_xor_7: {},", log_of("bitwise_xor_7_0")).unwrap();
     writeln!(w, "    verify_bitwise_xor_9: {},", log_of("bitwise_xor_9_0")).unwrap();

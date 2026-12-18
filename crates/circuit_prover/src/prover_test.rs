@@ -345,8 +345,8 @@ fn test_prove_and_circuit_verify_triple_xor_context() {
     let circuit_proof = prover.prove_circuit(triple_xor_context.values()).unwrap();
     let preprocessed_root = preprocessed_root_from_proof(&circuit_proof);
     expect![
-        "[3108580124, 1195472639, 406742981, 4043963605, 410011815, 3851714429, 3026550905, \
-         53533403]"
+        "[2191471980, 118645678, 3350281200, 2791725629, 4222192131, 364254506, 2435353344, \
+         800204860]"
     ]
     .assert_eq(&format!("{preprocessed_root:?}"));
     circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
@@ -371,8 +371,8 @@ fn test_prove_and_circuit_verify_fibonacci_context() {
     let circuit_proof = prover.prove_circuit(fibonacci_context.values()).unwrap();
     let preprocessed_root = preprocessed_root_from_proof(&circuit_proof);
     expect![
-        "[3839694203, 1426645878, 544260312, 942396420, 1308763733, 2376548999, 3794595096, \
-         1471736858]"
+        "[3939187989, 3691236895, 3554788528, 2368467480, 4033367027, 2826027199, 2921554681, \
+         929363439]"
     ]
     .assert_eq(&format!("{preprocessed_root:?}"));
     circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
@@ -390,8 +390,8 @@ fn test_prove_and_circuit_verify_m31_to_u32_context() {
     let circuit_proof = prover.prove_circuit(m31_to_u32_context.values()).unwrap();
     let preprocessed_root = preprocessed_root_from_proof(&circuit_proof);
     expect![
-        "[777941867, 3859282686, 1287707509, 1563625489, 3325596128, 3095231039, 1694856643, \
-         153821658]"
+        "[4056203360, 3102014997, 1903459337, 316949661, 2570035288, 3726553834, 3588382740, \
+         2521664426]"
     ]
     .assert_eq(&format!("{preprocessed_root:?}"));
     circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
@@ -409,8 +409,8 @@ fn test_prove_and_circuit_verify_blake_g_gate_context() {
     let circuit_proof = prover.prove_circuit(blake_g_gate_context.values()).unwrap();
     let preprocessed_root = preprocessed_root_from_proof(&circuit_proof);
     expect![
-        "[2845429778, 2218835085, 1205125096, 2501607039, 240595925, 1726247725, 2770929447, \
-         238604015]"
+        "[583688742, 3681750023, 1857937560, 1556732103, 2416297332, 1134965775, 4003642326, \
+         608120165]"
     ]
     .assert_eq(&format!("{preprocessed_root:?}"));
     circuit_verify(circuit_proof, prover.preprocessed_circuit(), preprocessed_root);
