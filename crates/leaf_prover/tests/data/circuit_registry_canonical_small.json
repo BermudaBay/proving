@@ -7,7 +7,8 @@
       "log_blowup_factor": 1,
       "log_last_layer_degree_bound": 0,
       "n_queries": 70,
-      "fold_step": 4
+      "fold_step": 4,
+      "commit_pow_bits": 0
     },
     "preprocessed_trace_variant": "canonical_small",
     "store_polynomials_coefficients": false,
@@ -102,7 +103,8 @@
         "log_blowup_factor": 1,
         "log_last_layer_degree_bound": 0,
         "n_queries": 35,
-        "fold_step": 4
+        "fold_step": 4,
+        "commit_pow_bits": 0
       },
       "component_log_sizes": {
         "eq": 20,
@@ -118,24 +120,24 @@
       "config": "default",
       "trace_log_size": 20,
       "preprocessed_root": [
-        "0x508d96b2",
-        "0xf0455997",
-        "0x8483f567",
-        "0xad93caab",
-        "0x648487d7",
-        "0x6bf68596",
-        "0xee32fbe0",
-        "0x1bd0cf20"
+        "0xa541b28b",
+        "0x91f4fc2b",
+        "0x4c46ad19",
+        "0x962dbdfa",
+        "0x9884774e",
+        "0x872494a6",
+        "0x30a879dd",
+        "0x3edf5f45"
       ],
       "circuit_hash": [
-        "0x439dee49",
-        "0xe7119657",
-        "0x9983fa38",
-        "0x2ccea7f4",
-        "0x4fae91c6",
-        "0x34338ad4",
-        "0x4124b70c",
-        "0x429daff6"
+        "0xf7118058",
+        "0x3f456ea3",
+        "0x22cf5e58",
+        "0x08a3cb99",
+        "0x21d76cdd",
+        "0x1b0c1f7c",
+        "0x5d3306c3",
+        "0xcdcdc0ae"
       ],
       "zk_blinding": false
     }
@@ -148,24 +150,24 @@
         "default"
       ],
       "preprocessed_root": [
-        "0xab970ae2",
-        "0x21a206ca",
-        "0xcc44d9b0",
-        "0x6eeb1e5d",
-        "0xccf5af2c",
-        "0xb797c6f5",
-        "0x9ab64d6e",
-        "0xa6079392"
+        "0xfaefc3b0",
+        "0xb2f5dba9",
+        "0x1d937d55",
+        "0xd3cd4630",
+        "0x3c77a60f",
+        "0xb6d84691",
+        "0x2b4fdd08",
+        "0x177e79df"
       ],
       "circuit_hash": [
-        "0x3efea08f",
-        "0x9d8ecb1a",
-        "0x3f7ca68c",
-        "0x6493e5b0",
-        "0xa1602539",
-        "0x6e7d499e",
-        "0xe4d77d4e",
-        "0x7d23fb39"
+        "0xa1b00e2f",
+        "0x77b4cb91",
+        "0xe0ba621e",
+        "0x137c68ba",
+        "0x11cd88f4",
+        "0xb7794492",
+        "0x65d5f6a5",
+        "0x48df2041"
       ]
     }
   ],
@@ -174,24 +176,24 @@
       "config": "default",
       "input_config": "default",
       "preprocessed_root": [
-        "0x2bda2cf6",
-        "0x70c2bd69",
-        "0xed3d850e",
-        "0x48755fbe",
-        "0xdfdcd3d8",
-        "0x0d669dc1",
-        "0xff9a07ce",
-        "0x9b728c96"
+        "0x7f4e7310",
+        "0x5403de90",
+        "0xe2235797",
+        "0xd66173e4",
+        "0x4011842d",
+        "0x992dcd18",
+        "0x1709adeb",
+        "0x382987bd"
       ],
       "circuit_hash": [
-        "0x23487297",
-        "0xd2fa6f12",
-        "0xce4ca26e",
-        "0xb885847c",
-        "0xdd171d83",
-        "0xd4dbfaa9",
-        "0xd275c68d",
-        "0xe70c1265"
+        "0x52ed38a4",
+        "0xd76ee11f",
+        "0xf77ccbee",
+        "0xf3190d43",
+        "0xf3211779",
+        "0x69ab499f",
+        "0x76b04c5d",
+        "0xe3d3be16"
       ]
     }
   ]

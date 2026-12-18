@@ -7,7 +7,8 @@
       "log_blowup_factor": 3,
       "log_last_layer_degree_bound": 0,
       "n_queries": 23,
-      "fold_step": 4
+      "fold_step": 4,
+      "commit_pow_bits": 0
     },
     "preprocessed_trace_variant": "canonical_small",
     "store_polynomials_coefficients": true,
@@ -81,7 +82,8 @@
         "log_blowup_factor": 2,
         "log_last_layer_degree_bound": 0,
         "n_queries": 35,
-        "fold_step": 4
+        "fold_step": 4,
+        "commit_pow_bits": 0
       },
       "component_log_sizes": {
         "eq": 17,
@@ -97,24 +99,24 @@
       "config": "default",
       "trace_log_size": 20,
       "preprocessed_root": [
-        "0xf1923186",
-        "0xc3446a5a",
-        "0x90a37db3",
-        "0x35ee9273",
-        "0x419508ce",
-        "0x12dfd758",
-        "0x6b46a166",
-        "0xe6280d16"
+        "0xff4166c3",
+        "0x9302a757",
+        "0xf4fb821f",
+        "0xe67c2351",
+        "0x309cff8c",
+        "0x363cf3fb",
+        "0xb39b98a6",
+        "0x44650115"
       ],
       "circuit_hash": [
-        "0x0279fb0e",
-        "0x88e2c007",
-        "0x23a1d362",
-        "0x05ef6af4",
-        "0x9538c3d0",
-        "0xbf7f6c3f",
-        "0x13ae8eed",
-        "0xdc55a65e"
+        "0x3f52f6ce",
+        "0x69a4ffec",
+        "0x28822814",
+        "0x523c7428",
+        "0xb4692c69",
+        "0x2dcf1acf",
+        "0x9e25ae31",
+        "0x9da4d08c"
       ],
       "zk_blinding": true
     }
