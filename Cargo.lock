@@ -4628,6 +4628,7 @@ dependencies = [
  "rand 0.9.5",
  "rayon",
  "serde",
+ "serde_json",
  "sha3 0.11.0",
  "starknet-crypto",
  "starknet-types-core",
