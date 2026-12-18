@@ -106,6 +106,7 @@ fn test_fri_decommit_with_jumps(
                 fri_proof.proof.inner_layers.iter().map(|layer| layer.commitment.into()),
             )
             .collect(),
+            fold_pow_nonces: vec![],
             last_layer_coefs: last_layer_coefficients.clone(),
         },
         pow_nonce: pow_nonce_words(0),

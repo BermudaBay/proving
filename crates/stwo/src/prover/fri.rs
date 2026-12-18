@@ -11,7 +11,7 @@ use crate::core::fri::{
     FriProofAux,
 };
 use crate::core::poly::line::LinePoly;
-use crate::core::proof_of_work::GrindOps;
+use crate::core::proof_of_work::{GrindOps, grind_commit};
 use crate::core::queries::{Queries, draw_queries};
 use crate::core::vcs_lifted::merkle_hasher::MerkleHasherLifted;
 use crate::core::vcs_lifted::verifier::LOG_PACKED_LEAF_SIZE;
@@ -98,6 +98,7 @@ pub struct FriProver<'a, B: FriOps + MerkleOpsLifted<MC::H>, MC: MerkleChannel> 
     first_layer: FriFirstLayerProver<'a, B, MC::H>,
     inner_layers: Vec<FriInnerLayerProver<B, MC::H>>,
     last_layer_poly: LinePoly,
+    fold_proofs_of_work: Vec<u64>,
 }
 impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel>
     FriProver<'a, B, MC>
@@ -118,12 +119,19 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
     ) -> Self {
         assert!(column.domain.is_canonic(), "not canonic");
 
+        let mut fold_proofs_of_work = vec![];
+        let mut grind_fold = |channel: &mut MC::C| {
+            if params.commit_pow_bits > 0 {
+                fold_proofs_of_work.push(grind_commit::<_, B>(channel, params.commit_pow_bits));
+            }
+        };
         let first_layer = Self::commit_first_layer(channel, &params, column);
+        grind_fold(channel);
         let (inner_layers, last_layer_evaluation) =
-            Self::commit_inner_layers(channel, params, column, twiddles);
+            Self::commit_inner_layers(channel, params, column, twiddles, &mut grind_fold);
         let last_layer_poly = Self::commit_last_layer(channel, params, last_layer_evaluation);
 
-        Self { params, first_layer, inner_layers, last_layer_poly }
+        Self { params, first_layer, inner_layers, last_layer_poly, fold_proofs_of_work }
     }
 
     /// Commits to the first FRI layer.
@@ -147,6 +155,7 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
         params: FriParams,
         column: &SecureEvaluation<B, BitReversedOrder>,
         twiddles: &TwiddleTree<B>,
+        grind_fold: &mut impl FnMut(&mut MC::C),
     ) -> (Vec<FriInnerLayerProver<B, MC::H>>, LineEvaluation<B>) {
         let mut layers = Vec::new();
         let folding_alpha = channel.draw_secure_felt();
@@ -176,6 +185,7 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
         while line_log_size > last_layer_log_domain_size + params.fold_step {
             let layer = FriInnerLayerProver::new(layer_evaluation, params.fold_step);
             MC::mix_hash(channel, layer.merkle_tree.root());
+            grind_fold(channel);
             let folding_alpha = channel.draw_secure_felt();
             let alpha_sq_powers = squared_alpha_powers(folding_alpha, params.fold_step);
             layer_evaluation = B::fold_line(&layer.evaluation, &alpha_sq_powers, twiddles);
@@ -187,6 +197,7 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
         let last_fold_step = line_log_size - last_layer_log_domain_size;
         let layer = FriInnerLayerProver::new(layer_evaluation, last_fold_step);
         MC::mix_hash(channel, layer.merkle_tree.root());
+        grind_fold(channel);
         let folding_alpha = channel.draw_secure_felt();
         let alpha_sq_powers = squared_alpha_powers(folding_alpha, last_fold_step);
         layer_evaluation = B::fold_line(&layer.evaluation, &alpha_sq_powers, twiddles);
@@ -254,7 +265,7 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
         queries: &Queries,
         proof_of_work: u64,
     ) -> ExtendedFriProof<MC::H> {
-        let Self { params, first_layer, inner_layers, last_layer_poly } = self;
+        let Self { params, first_layer, inner_layers, last_layer_poly, fold_proofs_of_work } = self;
 
         let first_layer_proof = first_layer.decommit(queries, params.fold_step);
 
@@ -276,6 +287,7 @@ impl<'a, B: FriOps + MerkleOpsLifted<MC::H> + GrindOps<MC::C>, MC: MerkleChannel
                 first_layer: first_layer_proof.proof,
                 inner_layers: inner_proofs,
                 last_layer_poly,
+                fold_proofs_of_work,
                 proof_of_work,
             },
             aux: FriProofAux { first_layer: first_layer_proof.aux, inner_layers: inner_layers_aux },

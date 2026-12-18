@@ -28,6 +28,7 @@ impl CircuitSerialize for Proof<QM31> {
             eval_domain_auth_paths,
             oods_pow_nonce,
             interaction_pow_nonce,
+            quotient_pow_nonce,
             fri,
         } = self;
 
@@ -44,6 +45,10 @@ impl CircuitSerialize for Proof<QM31> {
         eval_domain_auth_paths.serialize(output);
         oods_pow_nonce.serialize(output);
         interaction_pow_nonce.serialize(output);
+        // Present iff `commit_pow_bits` > 0, which the deserializer reads off the config.
+        if let Some(nonce) = quotient_pow_nonce {
+            nonce.serialize(output);
+        }
         fri.serialize(output);
     }
 }
@@ -143,8 +148,9 @@ impl CircuitSerialize for EvalDomainSamples<QM31> {
 
 impl CircuitSerialize for FriCommitProof<QM31> {
     fn serialize(&self, output: &mut Vec<u8>) {
-        let Self { layer_commitments, last_layer_coefs } = self;
+        let Self { layer_commitments, fold_pow_nonces, last_layer_coefs } = self;
         layer_commitments.serialize(output);
+        fold_pow_nonces.serialize(output);
         last_layer_coefs.serialize(output);
     }
 }

@@ -21,13 +21,15 @@ pub struct ProofInfo {
     pub n_queries: usize,
     pub n_columns_per_trace: [usize; N_TRACES],
     // Fixed scalars: channel_salt (QM31) + 3 roots (HashValue, 32 bytes each) + the three
-    // proof-of-work nonces (oods, query and interaction; `N_POW_NONCE_WORDS` u32 words each).
+    // proof-of-work nonces (oods, query and interaction; `N_POW_NONCE_WORDS` u32 words each), and
+    // the quotient nonce if `commit_pow_bits` > 0.
     pub fixed: usize,
     // Claim (serialized in packed format): enable bits + log sizes + claimed sums.
     pub claim: usize,
     // OODS evaluations (QM31 per column, plus cumulative sum prev-point samples).
     pub oods: usize,
-    // FRI commitments: one HashValue (32 bytes each) per layer.
+    // FRI commitments: one HashValue (32 bytes each) per layer, and its fold nonce if
+    // `commit_pow_bits` > 0.
     pub fri_commitments: usize,
     // FRI last layer coefs (QM31).
     pub fri_last_layer: usize,
@@ -49,8 +51,11 @@ impl ProofInfo {
         let n_queries = config.fri.params.n_queries;
         let log_eval_domain: usize = config.log_evaluation_domain_size().try_into().unwrap();
 
+        let nonce_size = N_POW_NONCE_WORDS * N_U8S_PER_U32;
+        let commit_nonce_size = if config.fri.params.commit_pow_bits == 0 { 0 } else { nonce_size };
         let fixed = (1 + 3 * 2) * SECURE_EXTENSION_DEGREE * N_U8S_PER_U32
-            + 3 * N_POW_NONCE_WORDS * N_U8S_PER_U32;
+            + 3 * nonce_size
+            + commit_nonce_size;
 
         let claim = config.n_components() * SECURE_EXTENSION_DEGREE * N_U8S_PER_U32;
 
@@ -72,7 +77,7 @@ impl ProofInfo {
         let all_fold_steps = compute_all_fold_steps(degree_log_ratio, config.fri.params.fold_step);
         let n_fri_layers = all_fold_steps.len();
 
-        let fri_commitments = n_fri_layers * hash_size;
+        let fri_commitments = n_fri_layers * (hash_size + commit_nonce_size);
 
         let fri_last_layer = (1 << config.fri.params.log_last_layer_degree_bound)
             * SECURE_EXTENSION_DEGREE

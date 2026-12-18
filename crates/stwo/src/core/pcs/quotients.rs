@@ -29,6 +29,11 @@ pub struct CommitmentSchemeProof<H: MerkleHasherLifted> {
     pub commitments: TreeVec<H::Hash>,
     /// Proof of work nonce ground before the OODS point is drawn.
     pub oods_proof_of_work: u64,
+    /// Proof of work nonce ground before the OODS quotient coefficient is drawn, see
+    /// [`FriParams::commit_pow_bits`](crate::core::fri::FriParams::commit_pow_bits). 0 when it is
+    /// zero.
+    #[serde(default)]
+    pub quotient_proof_of_work: u64,
     pub sampled_values: TreeVec<ColumnVec<Vec<SecureField>>>,
     pub decommitments: TreeVec<MerkleDecommitmentLifted<H>>,
     pub queried_values: TreeVec<ColumnVec<Vec<BaseField>>>,

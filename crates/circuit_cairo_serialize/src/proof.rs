@@ -109,6 +109,7 @@ where
         let StarkProof(commitment_scheme_proof) = proof;
         let CommitmentSchemeProof {
             oods_proof_of_work,
+            quotient_proof_of_work,
             // The config is not serialized: the circuit verifier uses its hardcoded one.
             config: _,
             commitments,
@@ -117,6 +118,7 @@ where
             queried_values,
             fri_proof,
         } = commitment_scheme_proof;
+        assert_eq!(quotient_proof_of_work, 0, "The Cairo verifier has no commit grinding.");
 
         let sorted = sort_and_transpose_queried_values(
             &queried_values,

@@ -12,7 +12,7 @@ use rstest::rstest;
 use stwo::core::fields::qm31::QM31;
 use stwo::core::vcs::blake2_hash::Blake2sHash;
 
-use crate::simple_air::{create_proof, create_proof_with_fri_params};
+use crate::simple_air::create_proof_with_fri_params;
 use crate::simple_statement::{
     PREPROCESSED_COLUMN_LOG_SIZES, SimpleStatement, simple_statement_components,
 };
@@ -31,17 +31,27 @@ enum ProofModifier {
     WrongFriWitness,
     /// Flip a bit in the high word of the FRI proof-of-work nonce.
     WrongFriPowNonce,
+    /// Flip a bit in the high word of the OODS quotient proof-of-work nonce.
+    WrongQuotientPowNonce,
+    /// Flip a bit in the high word of the second FRI layer's fold proof-of-work nonce.
+    WrongFoldPowNonce,
 }
 
+/// Commit grinding bits of the proofs with commit-phase nonces.
+const COMMIT_POW_BITS: u32 = 8;
+
 #[rstest]
-#[case::success(ProofModifier::None)]
-#[case::wrong_trace_auth_path(ProofModifier::WrongTraceAuthPath)]
-#[case::wrong_fri_auth_path(ProofModifier::WrongFriAuthPath)]
-#[case::wrong_fri_witness(ProofModifier::WrongFriWitness)]
-#[case::wrong_fri_pow_nonce(ProofModifier::WrongFriPowNonce)]
-fn test_verify(#[case] proof_modifier: ProofModifier) {
+#[case::success(ProofModifier::None, 0)]
+#[case::wrong_trace_auth_path(ProofModifier::WrongTraceAuthPath, 0)]
+#[case::wrong_fri_auth_path(ProofModifier::WrongFriAuthPath, 0)]
+#[case::wrong_fri_witness(ProofModifier::WrongFriWitness, 0)]
+#[case::wrong_fri_pow_nonce(ProofModifier::WrongFriPowNonce, 0)]
+#[case::success_commit_grinding(ProofModifier::None, COMMIT_POW_BITS)]
+#[case::wrong_quotient_pow_nonce(ProofModifier::WrongQuotientPowNonce, COMMIT_POW_BITS)]
+#[case::wrong_fold_pow_nonce(ProofModifier::WrongFoldPowNonce, COMMIT_POW_BITS)]
+fn test_verify(#[case] proof_modifier: ProofModifier, #[case] commit_pow_bits: u32) {
     let (_components, claim, pcs_config, mut proof, interaction_pow_nonce, channel_salt) =
-        create_proof();
+        create_proof_with_fri_params(1, 0, commit_pow_bits);
 
     let components = simple_statement_components::<NoValue>();
     let config = ProofConfig::new(
@@ -84,6 +94,12 @@ fn test_verify(#[case] proof_modifier: ProofModifier) {
         }
         ProofModifier::WrongFriPowNonce => {
             proof.proof.fri_proof.proof_of_work ^= 1 << 32;
+        }
+        ProofModifier::WrongQuotientPowNonce => {
+            proof.proof.quotient_proof_of_work ^= 1 << 32;
+        }
+        ProofModifier::WrongFoldPowNonce => {
+            proof.proof.fri_proof.fold_proofs_of_work[1] ^= 1 << 32;
         }
     }
 
@@ -133,7 +149,9 @@ fn test_verify(#[case] proof_modifier: ProofModifier) {
                 context.get(proof_vars.fri.witness.0.last().unwrap()[0][index_in_coset]);
             assert!(err.contains(&expected_value.to_string()));
         }
-        ProofModifier::WrongFriPowNonce => {
+        ProofModifier::WrongFriPowNonce
+        | ProofModifier::WrongQuotientPowNonce
+        | ProofModifier::WrongFoldPowNonce => {
             let err = result.unwrap_err();
             // The error should be a proof-of-work hash bit that is required to be zero.
             assert_eq!(err, format!("{} != {}", QM31::one(), QM31::zero()));
@@ -154,7 +172,7 @@ fn test_verify(#[case] proof_modifier: ProofModifier) {
 #[case::fold_step_5(5)]
 fn test_proof_info(#[case] fold_step: u32) {
     let (_components, claim, pcs_config, proof, interaction_pow_nonce, channel_salt) =
-        create_proof_with_fri_params(fold_step, 0);
+        create_proof_with_fri_params(fold_step, 0, 0);
 
     let components = simple_statement_components::<NoValue>();
     let config = ProofConfig::new(
@@ -180,7 +198,7 @@ fn test_proof_info(#[case] fold_step: u32) {
 #[case::last_layer_3(3)]
 fn test_verify_last_layer_degree_bound(#[case] log_last_layer_degree_bound: u32) {
     let (_components, claim, pcs_config, proof, interaction_pow_nonce, channel_salt) =
-        create_proof_with_fri_params(1, log_last_layer_degree_bound);
+        create_proof_with_fri_params(1, log_last_layer_degree_bound, 0);
 
     let components = simple_statement_components::<NoValue>();
     let config = ProofConfig::new(

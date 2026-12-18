@@ -82,7 +82,9 @@ where
     H::Hash: CairoSerialize,
 {
     fn serialize(&self, output: &mut Vec<FieldElement252>) {
-        let Self { first_layer, inner_layers, last_layer_poly, proof_of_work } = self;
+        let Self { first_layer, inner_layers, last_layer_poly, fold_proofs_of_work, proof_of_work } =
+            self;
+        assert!(fold_proofs_of_work.is_empty(), "The Cairo verifier has no commit grinding.");
         first_layer.serialize(output);
         inner_layers.serialize(output);
         last_layer_poly.serialize(output);
@@ -98,8 +100,15 @@ impl CairoSerialize for FieldElement252 {
 
 impl CairoSerialize for FriParams {
     fn serialize(&self, output: &mut Vec<FieldElement252>) {
-        let Self { pow_bits, log_blowup_factor, log_last_layer_degree_bound, n_queries, fold_step } =
-            self;
+        let Self {
+            pow_bits,
+            log_blowup_factor,
+            log_last_layer_degree_bound,
+            n_queries,
+            fold_step,
+            commit_pow_bits,
+        } = self;
+        assert_eq!(*commit_pow_bits, 0, "The Cairo verifier has no commit grinding.");
         pow_bits.serialize(output);
         log_blowup_factor.serialize(output);
         log_last_layer_degree_bound.serialize(output);
@@ -127,11 +136,13 @@ where
             config,
             commitments,
             oods_proof_of_work,
+            quotient_proof_of_work,
             sampled_values,
             decommitments,
             queried_values,
             fri_proof,
         } = self;
+        assert_eq!(*quotient_proof_of_work, 0, "The Cairo verifier has no commit grinding.");
         config.serialize(output);
         commitments.serialize(output);
         oods_proof_of_work.serialize(output);

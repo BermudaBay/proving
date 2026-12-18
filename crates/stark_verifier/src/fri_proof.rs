@@ -13,6 +13,9 @@ use crate::merkle::{AuthPath, AuthPaths};
 #[derive(Clone, Debug, PartialEq)]
 pub struct FriCommitProof<T> {
     pub layer_commitments: Vec<HashValue<T>>,
+    /// The nonce ground after each layer commitment, before its fold challenge; empty when
+    /// `commit_pow_bits` is zero.
+    pub fold_pow_nonces: Vec<[U32Wrapper<T>; N_POW_NONCE_WORDS]>,
     pub last_layer_coefs: Vec<T>,
 }
 
@@ -23,6 +26,8 @@ impl<T> FriCommitProof<T> {
         // `log_trace_size = log_last_layer_degree_bound + ∑ fold_step_for_layer`, where
         // the sum runs over the FRI layers.
         assert_eq!(self.layer_commitments.len(), all_fold_steps.len());
+        let n_fold_pow_nonces = if config.commit_pow_bits == 0 { 0 } else { all_fold_steps.len() };
+        assert_eq!(self.fold_pow_nonces.len(), n_fold_pow_nonces);
         assert_eq!(self.last_layer_coefs.len(), 1 << config.log_last_layer_degree_bound);
     }
 }
@@ -33,6 +38,7 @@ impl<Value: IValue> Guess<Value> for FriCommitProof<Value> {
     fn guess(&self, context: &mut Context<Value>) -> Self::Target {
         Self::Target {
             layer_commitments: self.layer_commitments.guess(context),
+            fold_pow_nonces: self.fold_pow_nonces.guess(context),
             last_layer_coefs: self.last_layer_coefs.guess(context),
         }
     }
@@ -143,6 +149,11 @@ pub fn empty_fri_proof(config: &FriConfig) -> FriProof<NoValue> {
     FriProof {
         commit: FriCommitProof {
             layer_commitments: vec![HashValue::no_value(); all_fold_steps.len()],
+            fold_pow_nonces: if config.params.commit_pow_bits == 0 {
+                vec![]
+            } else {
+                vec![[U32Wrapper::no_value(); N_POW_NONCE_WORDS]; all_fold_steps.len()]
+            },
             last_layer_coefs: vec![NoValue; 1 << config.params.log_last_layer_degree_bound],
         },
         pow_nonce: [U32Wrapper::no_value(); N_POW_NONCE_WORDS],

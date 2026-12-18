@@ -109,7 +109,9 @@ where
         let inner_layers = Vec::deserialize(data);
         let last_layer_poly = LinePoly::deserialize(data);
         let proof_of_work = u64::deserialize(data);
-        FriProof { first_layer, inner_layers, last_layer_poly, proof_of_work }
+        // The Cairo verifier has no commit grinding.
+        let fold_proofs_of_work = vec![];
+        FriProof { first_layer, inner_layers, last_layer_poly, fold_proofs_of_work, proof_of_work }
     }
 }
 
@@ -126,7 +128,15 @@ impl CairoDeserialize for FriParams {
         let log_last_layer_degree_bound = u32::deserialize(data);
         let n_queries = usize::deserialize(data);
         let fold_step = u32::deserialize(data);
-        FriParams { pow_bits, log_blowup_factor, log_last_layer_degree_bound, n_queries, fold_step }
+        // The Cairo verifier has no commit grinding.
+        FriParams {
+            pow_bits,
+            log_blowup_factor,
+            log_last_layer_degree_bound,
+            n_queries,
+            fold_step,
+            commit_pow_bits: 0,
+        }
     }
 }
 

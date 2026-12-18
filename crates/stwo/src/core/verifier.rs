@@ -135,6 +135,8 @@ pub enum VerificationError {
     ProofOfWork,
     #[error("OODS proof of work verification failed.")]
     OodsProofOfWork,
+    #[error("OODS quotient proof of work verification failed.")]
+    QuotientProofOfWork,
     #[error(transparent)]
     InvalidLiftingLogSize(#[from] crate::core::pcs::utils::InvalidLiftingLogSizeError),
     #[error(transparent)]

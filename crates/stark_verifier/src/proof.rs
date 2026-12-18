@@ -183,6 +183,8 @@ pub struct Proof<T> {
     /// channel hashes.
     pub oods_pow_nonce: [U32Wrapper<T>; N_POW_NONCE_WORDS],
     pub interaction_pow_nonce: [U32Wrapper<T>; N_POW_NONCE_WORDS],
+    /// Ground before the OODS quotient coefficient; present iff `commit_pow_bits` > 0.
+    pub quotient_pow_nonce: Option<[U32Wrapper<T>; N_POW_NONCE_WORDS]>,
     pub fri: FriProof<T>,
 }
 impl<T> Proof<T> {
@@ -202,8 +204,11 @@ impl<T> Proof<T> {
             eval_domain_auth_paths,
             oods_pow_nonce: _,
             interaction_pow_nonce: _,
+            quotient_pow_nonce,
             fri,
         } = self;
+
+        assert_eq!(quotient_pow_nonce.is_some(), config.fri.params.commit_pow_bits > 0);
 
         assert_eq!(claimed_sums.len(), config.n_components());
 
@@ -275,6 +280,8 @@ pub fn empty_proof(config: &ProofConfig) -> Proof<NoValue> {
         },
         oods_pow_nonce: [U32Wrapper::no_value(); N_POW_NONCE_WORDS],
         interaction_pow_nonce: [U32Wrapper::no_value(); N_POW_NONCE_WORDS],
+        quotient_pow_nonce: (config.fri.params.commit_pow_bits > 0)
+            .then_some([U32Wrapper::no_value(); N_POW_NONCE_WORDS]),
         fri: empty_fri_proof(&config.fri),
         channel_salt: NoValue,
     }
@@ -297,6 +304,7 @@ impl<Value: IValue> Guess<Value> for Proof<Value> {
             eval_domain_auth_paths: self.eval_domain_auth_paths.guess(context),
             oods_pow_nonce: self.oods_pow_nonce.guess(context),
             interaction_pow_nonce: self.interaction_pow_nonce.guess(context),
+            quotient_pow_nonce: self.quotient_pow_nonce.guess(context),
             fri: self.fri.guess(context),
             channel_salt: self.channel_salt.guess(context),
         }
