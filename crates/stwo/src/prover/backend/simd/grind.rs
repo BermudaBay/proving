@@ -8,9 +8,10 @@ use rayon::prelude::*;
 use tracing::{Level, span};
 
 use super::SimdBackend;
-use crate::core::channel::{Blake2sChannel, Channel, Keccak256Channel};
+use crate::core::channel::{Blake2sChannel, Keccak256Channel};
 use crate::core::proof_of_work::GrindOps;
 use crate::core::vcs::blake2_hash::Blake2sHasher;
+use crate::core::vcs::keccak256_hash::{Keccak256Hash, Keccak256Hasher};
 use crate::prover::backend::simd::blake2s::hash_16;
 use crate::prover::backend::simd::m31::N_LANES;
 
@@ -121,19 +122,46 @@ where
     found.expect("Grind failed to find a solution.")
 }
 
-// TODO: replace with an optimized SIMD implementation using parallel keccak permutations
-// (e.g. `keccak::parallel` `f1600x4`/`x8`), similar to the parallel + SIMD path used for
-// `Blake2sChannel` above.
+// Nonces per Keccak grind chunk (scalar Keccak, ~1 µs per hash).
+const KECCAK_GRIND_LOW_BITS: u32 = 14;
+
 impl GrindOps<Keccak256Channel> for SimdBackend {
+    /// Outputs the smallest nonce that satisfies the proof of work (see
+    /// `Keccak256Channel::verify_pow_nonce`), searched in parallel chunks.
     fn grind(channel: &Keccak256Channel, pow_bits: u32) -> u64 {
-        let mut nonce = 0u64;
-        loop {
-            if channel.verify_pow_nonce(pow_bits, nonce) {
-                return nonce;
-            }
-            nonce += 1;
-        }
+        let _span = span!(Level::TRACE, "Simd Keccak256 Grind", class = "Keccak256 Grind");
+        assert!(pow_bits <= 128, "pow_bits > 128 is not supported");
+
+        // The prefix digest H(POW_PREFIX || 0^12 || digest || n_bits).
+        let mut hasher = Keccak256Hasher::default();
+        hasher.update(&Keccak256Channel::POW_PREFIX.to_be_bytes());
+        hasher.update(&[0_u8; 12]);
+        hasher.update(&channel.digest().0);
+        hasher.update(&pow_bits.to_be_bytes());
+        let prefixed_digest = hasher.finalize();
+
+        #[cfg(not(feature = "parallel"))]
+        let res = (0..)
+            .find_map(|hi| grind_keccak(prefixed_digest, hi, pow_bits))
+            .expect("Grind failed to find a solution.");
+
+        #[cfg(feature = "parallel")]
+        let res = parallel_grind(prefixed_digest, pow_bits, grind_keccak);
+
+        res
     }
+}
+
+/// The smallest nonce of chunk `hi` whose `H(prefixed_digest || nonce)` has `pow_bits` leading
+/// zeros (in its first 16 bytes, big-endian), if any.
+fn grind_keccak(prefixed_digest: Keccak256Hash, hi: u64, pow_bits: u32) -> Option<u64> {
+    (hi << KECCAK_GRIND_LOW_BITS..(hi + 1) << KECCAK_GRIND_LOW_BITS).find(|nonce| {
+        let mut hasher = Keccak256Hasher::default();
+        hasher.update(&prefixed_digest.0);
+        hasher.update(&nonce.to_be_bytes());
+        let hash = hasher.finalize();
+        u128::from_be_bytes(hash.0[..16].try_into().unwrap()).leading_zeros() >= pow_bits
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -186,6 +214,18 @@ mod tests {
 
     use super::*;
     use crate::core::channel::{Blake2sChannel, Channel};
+
+    /// The parallel Keccak grind finds the smallest nonce, as a sequential search does.
+    #[test]
+    fn test_grind_keccak_is_smallest_nonce() {
+        let mut channel = Keccak256Channel::default();
+        channel.mix_u64(0x1111222233334344);
+        for pow_bits in [1, 8, 12] {
+            let nonce = SimdBackend::grind(&channel, pow_bits);
+            assert_eq!(Some(nonce), (0..).find(|n| channel.verify_pow_nonce(pow_bits, *n)));
+            channel.mix_u64(nonce);
+        }
+    }
 
     #[cfg(all(feature = "parallel", feature = "slow-tests"))]
     #[test]

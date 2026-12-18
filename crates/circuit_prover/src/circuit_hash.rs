@@ -126,25 +126,41 @@ mod tests {
         assert_eq!(host, in_circuit);
     }
 
+    /// The production component log sizes, as `COMPONENT_LOG_SIZES` in the Cairo verifier's
+    /// `multiverifier_consts.cairo`.
+    const PRODUCTION_LOG_SIZES: PerComponent<u32> = PerComponent {
+        eq: 20,
+        qm_31_ops: 23,
+        triple_xor: 19,
+        m_31_to_u_32: 20,
+        blake_g_gate: 23,
+        verify_bitwise_xor_8: 16,
+        verify_bitwise_xor_12: 19,
+        verify_bitwise_xor_4: 8,
+        verify_bitwise_xor_7: 14,
+        verify_bitwise_xor_9: 18,
+        range_check_16: 16,
+    };
+
+    /// The known answer of the Cairo `compute_circuit_hash_matches_reference` (Blake2s).
+    #[test]
+    fn blake2s_root() {
+        // The little-endian words `[0, 1, .., 7]`.
+        let root = Blake2sHash(std::array::from_fn(|i| if i % 4 == 0 { (i / 4) as u8 } else { 0 }));
+        let hash = compute_circuit_hash::<Blake2sMerkleHasher>(&PRODUCTION_LOG_SIZES, 1, root);
+        let words: [u32; DIGEST_N_WORDS] = le_u32s_from_bytes(hash.into());
+        expect!["[3372f768, 1ac4043f, 1655a81d, cd745fa5, aed5b910, 1f806f6d, ae9728ea, 23714d47]"]
+            .assert_eq(&format!("{:x?}", words));
+    }
+
+    /// The known answer of the Cairo `compute_circuit_hash_matches_reference` (Poseidon252).
     #[test]
     fn poseidon252_root() {
         use starknet_types_core::felt::Felt as FieldElement252;
         use stwo::core::vcs::poseidon252_hash::Poseidon252Hash;
         use stwo::core::vcs_lifted::poseidon252_merkle::Poseidon252MerkleHasher;
 
-        let component_log_sizes = PerComponent {
-            eq: 20,
-            qm_31_ops: 23,
-            triple_xor: 19,
-            m_31_to_u_32: 20,
-            blake_g_gate: 23,
-            verify_bitwise_xor_8: 16,
-            verify_bitwise_xor_12: 20,
-            verify_bitwise_xor_4: 8,
-            verify_bitwise_xor_7: 14,
-            verify_bitwise_xor_9: 18,
-            range_check_16: 16,
-        };
+        let component_log_sizes = PRODUCTION_LOG_SIZES;
         let hash = compute_circuit_hash::<Poseidon252MerkleHasher>(
             &component_log_sizes,
             1,
@@ -156,7 +172,7 @@ mod tests {
             ),
         );
 
-        expect!["34adf23e8131cdb790fdb1412b8147f9c7d8904db61e9990f886c4d835ffdfc"]
+        expect!["6ce7f9255965696268378d0ca5ecb161cd2f52a2362c42e3b85a1b3fa0fe0a5"]
             .assert_eq(&format!("{hash:x}"));
     }
 }
