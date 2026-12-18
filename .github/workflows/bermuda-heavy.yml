@@ -1,0 +1,47 @@
+# Heavy tests that need more memory than a dev VM: run by hand on Bermuda's xl runner.
+name: bermuda-heavy
+on:
+  workflow_dispatch:
+    inputs:
+      fix:
+        description: "Regenerate registries (FIX=1) and upload them"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  heavy:
+    runs-on: bermuda-xl
+    timeout-minutes: 240
+    env:
+      RUST_MIN_STACK: 4194304
+      RUSTFLAGS: -C target-cpu=native
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Runner size
+        run: free -g; nproc
+      - uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c # master
+        with:
+          toolchain: nightly-2026-11-30
+      - uses: software-mansion/setup-scarb@2a96b748888e3329ee44ac9ac073d930e692b3cd # v1
+        with:
+          tool-versions: .tool-versions
+      - uses: taiki-e/install-action@3d7d7cd5ac7f994c1892ae0c06165095b9139094 # v2
+        with:
+          tool: nextest
+      - name: Privacy slow tests
+        run: |
+          ${{ inputs.fix && 'export FIX=1' || 'true' }}
+          cargo nextest run -p privacy-prove --features=slow-tests --cargo-profile ci -j 1 -P ci
+          cargo nextest run -p privacy-circuit-verify --features=slow-tests --cargo-profile ci -j 1 -P ci
+      - name: Recursive tree slow tests
+        if: ${{ !cancelled() }}
+        run: cargo nextest run -p stwo-run-and-prove-recursive-tree --features=slow-tests --cargo-profile ci -j 1 -P ci
+      - name: Upload regenerated files
+        if: ${{ inputs.fix && !cancelled() }}
+        run: git diff --stat; git diff > registries.patch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ inputs.fix && !cancelled() }}
+        with:
+          name: registries-patch
+          path: registries.patch
