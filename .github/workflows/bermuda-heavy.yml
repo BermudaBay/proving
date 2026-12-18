@@ -1,6 +1,9 @@
-# Heavy tests that need more memory than a dev VM: run by hand on Bermuda's xl runner.
+# Heavy tests that need more memory than a dev VM, on Bermuda's xl runner: by hand, or on a push of this file to r85.
 name: bermuda-heavy
 on:
+  push:
+    branches: [r85]
+    paths: [.github/workflows/bermuda-heavy.yml]
   workflow_dispatch:
     inputs:
       fix:
@@ -31,17 +34,17 @@ jobs:
           tool: nextest
       - name: Privacy slow tests
         run: |
-          ${{ inputs.fix && 'export FIX=1' || 'true' }}
+          export FIX=1
           cargo nextest run -p privacy-prove --features=slow-tests --cargo-profile ci -j 1 -P ci
           cargo nextest run -p privacy-circuit-verify --features=slow-tests --cargo-profile ci -j 1 -P ci
       - name: Recursive tree slow tests
         if: ${{ !cancelled() }}
         run: cargo nextest run -p stwo-run-and-prove-recursive-tree --features=slow-tests --cargo-profile ci -j 1 -P ci
       - name: Upload regenerated files
-        if: ${{ inputs.fix && !cancelled() }}
+        if: ${{ !cancelled() }}
         run: git diff --stat; git diff > registries.patch
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ inputs.fix && !cancelled() }}
+        if: ${{ !cancelled() }}
         with:
           name: registries-patch
           path: registries.patch
