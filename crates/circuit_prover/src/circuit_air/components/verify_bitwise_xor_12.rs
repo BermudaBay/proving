@@ -1,14 +1,13 @@
-//! The 12-bit XOR table, at `2^19` rows: `a = a_low + (k << 9)` with `k < 8`, and
-//! `b = b_low + (j << 10)` with `j < 4`. Row `r` holds `a_low = r >> 10` and `b_low = r & 1023`
-//! (`bitwise_xor_12_0`, `_1`); multiplicity column `k * 4 + j` counts the lookups of
-//! `(a, b, a ^ b)`, where `a ^ b = c_low + (((k >> 1) ^ j) << 10)` and `c_low` is
-//! `a_low ^ b_low` (`_2`) for even `k`, `(a_low | 2^9) ^ b_low` (`_3`) for odd `k`.
+//! The 12-bit XOR table, at `2^18` rows (R96): `a = a_low + (k << 9)`, `b = b_low + (j << 9)`,
+//! `k, j < 8`. Row `r` holds `a_low = r >> 9`, `b_low = r & 511` and `a_low ^ b_low`
+//! (`bitwise_xor_12_{0,1,2}`); multiplicity column `k * 8 + j` counts the lookups of
+//! `(a, b, a ^ b)`, where `a ^ b = (a_low ^ b_low) + ((k ^ j) << 9)`.
 
 use crate::circuit_air::components::prelude::*;
 pub const A_LIMB_BITS: u32 = 9;
-pub const B_LIMB_BITS: u32 = 10;
+pub const B_LIMB_BITS: u32 = 9;
 pub const A_EXPAND_BITS: u32 = 3;
-pub const B_EXPAND_BITS: u32 = 2;
+pub const B_EXPAND_BITS: u32 = 3;
 pub const LOG_SIZE: u32 = A_LIMB_BITS + B_LIMB_BITS;
 pub const N_MULT_COLUMNS: usize = 1 << (A_EXPAND_BITS + B_EXPAND_BITS);
 pub const N_TRACE_COLUMNS: usize = N_MULT_COLUMNS;
@@ -54,7 +53,7 @@ impl FrameworkEval for Eval {
 
     fn evaluate<E: EvalAtRow>(&self, mut eval: E) -> E {
         let relation_id = E::F::from(relations::VERIFY_BITWISE_XOR_12_RELATION_ID);
-        let [a_low, b_low, c_even, c_odd] = [0, 1, 2, 3].map(|i| {
+        let [a_low, b_low, c_low] = [0, 1, 2].map(|i| {
             eval.get_preprocessed_column(PreProcessedColumnId { id: format!("bitwise_xor_12_{i}") })
         });
 
@@ -64,8 +63,7 @@ impl FrameworkEval for Eval {
 
                 let a = a_low.clone() + E::F::from(M31(k << A_LIMB_BITS));
                 let b = b_low.clone() + E::F::from(M31(j << B_LIMB_BITS));
-                let c_low = if k & 1 == 0 { c_even.clone() } else { c_odd.clone() };
-                let c = c_low + E::F::from(M31(((k >> 1) ^ j) << B_LIMB_BITS));
+                let c = c_low.clone() + E::F::from(M31((k ^ j) << A_LIMB_BITS));
 
                 eval.add_to_relation(RelationEntry::new(
                     &self.common_lookup_elements,

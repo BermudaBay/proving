@@ -1,15 +1,14 @@
-//! The 12-bit XOR table, at `2^19` rows: `a = a_low + (k << 9)` with `k < 8`, and
-//! `b = b_low + (j << 10)` with `j < 4`. Row `r` holds `a_low = r >> 10` and `b_low = r & 1023`
-//! (`bitwise_xor_12_0`, `_1`); multiplicity column `k * 4 + j` counts the lookups of
-//! `(a, b, a ^ b)`, where `a ^ b = c_low + (((k >> 1) ^ j) << 10)` and `c_low` is
-//! `a_low ^ b_low` (`_2`) for even `k`, `(a_low | 2^9) ^ b_low` (`_3`) for odd `k`.
+//! The 12-bit XOR table, at `2^18` rows (R96): `a = a_low + (k << 9)`, `b = b_low + (j << 9)`,
+//! `k, j < 8`. Row `r` holds `a_low = r >> 9`, `b_low = r & 511` and `a_low ^ b_low`
+//! (`bitwise_xor_12_{0,1,2}`); multiplicity column `k * 8 + j` counts the lookups of
+//! `(a, b, a ^ b)`, where `a ^ b = (a_low ^ b_low) + ((k ^ j) << 9)`.
 
 use super::prelude::*;
 
 pub const A_LIMB_BITS: u32 = 9;
-pub const B_LIMB_BITS: u32 = 10;
+pub const B_LIMB_BITS: u32 = 9;
 pub const A_EXPAND_BITS: u32 = 3;
-pub const B_EXPAND_BITS: u32 = 2;
+pub const B_EXPAND_BITS: u32 = 3;
 pub const LOG_SIZE: u32 = A_LIMB_BITS + B_LIMB_BITS;
 pub const N_MULT_COLUMNS: usize = 1 << (A_EXPAND_BITS + B_EXPAND_BITS);
 pub const N_TRACE_COLUMNS: usize = N_MULT_COLUMNS;
@@ -31,7 +30,7 @@ impl<Value: IValue> CircuitEval<Value> for Component {
     ) {
         let relation_id = context.constant(relations::VERIFY_BITWISE_XOR_12_RELATION_ID.into());
 
-        let [a_low, b_low, c_even, c_odd] = [0, 1, 2, 3].map(|i| {
+        let [a_low, b_low, c_low] = [0, 1, 2].map(|i| {
             acc.get_preprocessed_column(&PreProcessedColumnId { id: format!("bitwise_xor_12_{i}") })
         });
 
@@ -48,10 +47,9 @@ impl<Value: IValue> CircuitEval<Value> for Component {
                     context,
                     (b_low) + (context.constant(M31::from(j << B_LIMB_BITS).into()))
                 );
-                let c_low = if k & 1 == 0 { c_even } else { c_odd };
                 let c = eval!(
                     context,
-                    (c_low) + (context.constant(M31::from(((k >> 1) ^ j) << B_LIMB_BITS).into()))
+                    (c_low) + (context.constant(M31::from((k ^ j) << A_LIMB_BITS).into()))
                 );
 
                 let neg_multiplicity = eval!(context, (context.zero()) - (multiplicity));
